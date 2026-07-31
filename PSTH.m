@@ -1,22 +1,53 @@
-% Batch HD tuning for every session folder in Dataset_3
+% Batch head-direction tuning for every session folder under the dataset root.
 % Assumes each session has:
-%   Dataset_3/<session>/Data/Tracking_data.csv
-%   Dataset_3/<session>/Data/SpikeData.mat
+%   <root>/<session>/Data/Tracking_data.csv
+%   <root>/<session>/Data/SpikeData.mat
 %
 % Output:
-%   Dataset_3/_results/<session>/occupancy_QC.png
-%   Dataset_3/_results/<session>/tuning_units_1to5.png  (linear)
-%   Dataset_3/_results/<session>/unit_###_polar.png     (polar)
+%   <root>/_results/<session>/occupancy_QC.png
+%   <root>/_results/<session>/tuning_units_1to5.png  (linear)
+%   <root>/_results/<session>/unit_###_polar.png     (polar)
 
 %% ---- user config ----
-root = '/Users/boranyigitgorur/Desktop/Academic/Research/Mehta/Dataset_3';
+% Paths are read from environment variables so this runs unmodified on any
+% machine. Each falls back to a location beside this script, so a clone with the
+% data next to it also works untouched.
+thisDir = fileparts(mfilename('fullpath'));
+
+% Folder holding the session subfolders. Override with DATASET_ROOT.
+root = getenv('DATASET_ROOT');
+if isempty(root)
+    root = fullfile(thisDir, 'Dataset_3');
+end
+
+% TStoolbox supplies the tsdArray container and Range(). Override with
+% TSTOOLBOX_PATH; ignored when TStoolbox is already on the MATLAB path.
+tsToolbox = getenv('TSTOOLBOX_PATH');
+if isempty(tsToolbox)
+    tsToolbox = fullfile(thisDir, 'Dependencies', 'TStoolbox');
+end
+
 outRoot = fullfile(root, '_results');
 nbins = 60;                  % 6° bins over [-180,180]
 unitsToPlot = 1:5;           % change to 1:N later if you want all units
+sessionPrefix = 'A';         % only folders starting with this are processed
 
 %% ---- add dependencies once ----
-addpath(genpath('/Users/boranyigitgorur/Desktop/Academic/Research/Mehta/Code/Dependencies/TStoolbox'));
-rehash toolboxcache
+if exist(tsToolbox, 'dir')
+    addpath(genpath(tsToolbox));
+    rehash toolboxcache
+elseif isempty(which('Range'))
+    error(['TStoolbox not found. Set the TSTOOLBOX_PATH environment variable to ' ...
+           'its location, or add it to the MATLAB path yourself.\nLooked in: %s'], ...
+          tsToolbox);
+end
+
+%% ---- fail early if the dataset root is wrong ----
+if ~exist(root, 'dir')
+    error(['Dataset root not found: %s\nSet the DATASET_ROOT environment variable ' ...
+           'to the folder holding the session subfolders, or edit the fallback at ' ...
+           'the top of this script.'], root);
+end
 
 % Ensure outRoot exists
 if ~exist(outRoot,'dir'); mkdir(outRoot); end
@@ -26,9 +57,13 @@ D = dir(root);
 names = {D.name};
 isDir = [D.isdir];
 
-% keep directories that are not . or .. and start with "A"
-isSess = isDir & ~startsWith(names, '.') & startsWith(names, 'A');
+% keep directories that are not . or .. and start with the session prefix
+isSess = isDir & ~startsWith(names, '.') & startsWith(names, sessionPrefix);
 sessNames = names(isSess);
+
+if isempty(sessNames)
+    warning('No session folders starting with "%s" found in %s', sessionPrefix, root);
+end
 
 for s = 1:numel(sessNames)
     sess = sessNames{s};

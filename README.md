@@ -51,24 +51,41 @@ A session missing either file is skipped with a message rather than aborting the
 
 ## Configuration
 
-Both paths at the top of `PSTH.m` are absolute and point at the original author's
-machine — **edit them before running**:
+Both paths are read from environment variables, so the script runs unmodified on any
+machine:
 
-```matlab
-root    = '.../Dataset_3';          % folder holding the session subfolders
-addpath(genpath('.../TStoolbox'));  % TStoolbox location
+| Variable | Meaning | Fallback if unset |
+|---|---|---|
+| `DATASET_ROOT` | Folder holding the session subfolders | `Dataset_3` beside the script |
+| `TSTOOLBOX_PATH` | TStoolbox location | `Dependencies/TStoolbox` beside the script |
+
+`TSTOOLBOX_PATH` is ignored when TStoolbox is already on your MATLAB path. Set them
+before launching MATLAB:
+
+```sh
+export DATASET_ROOT=/path/to/your/dataset
+export TSTOOLBOX_PATH=/path/to/TStoolbox
 ```
 
-Two other knobs sit alongside them:
+or from inside MATLAB:
 
 ```matlab
-nbins       = 60;    % 6° bins across [-180,180]
-unitsToPlot = 1:5;   % raise to 1:N for every unit
+setenv('DATASET_ROOT', '/path/to/your/dataset')
+```
+
+Three analysis knobs sit at the top of the script:
+
+```matlab
+nbins         = 60;    % 6° bins across [-180,180]
+unitsToPlot   = 1:5;   % raise to 1:N for every unit
+sessionPrefix = 'A';   % which session folders to process
 ```
 
 ## Running it
 
-Open `PSTH.m` in MATLAB, adjust the paths, and run it. Results are written to
+Point `DATASET_ROOT` at your data, open `PSTH.m` in MATLAB, and run it. If the root or
+TStoolbox can't be found the script stops immediately with a message naming the path it
+tried, rather than failing partway through a batch. Results are written to
 `<root>/_results/<session>/`:
 
 ```
@@ -84,8 +101,9 @@ is caught and logged so the rest of the batch still completes.
 
 - Only units `1:5` are plotted by default; the list is clipped to the number of units
   actually present in a session.
-- Sessions are discovered by the `A` name prefix, so differently-named folders are
-  ignored — a deliberate filter, not a bug, but easy to trip over.
+- Sessions are discovered by a name prefix (`A` by default), so differently-named
+  folders are ignored. Change `sessionPrefix` if yours are named otherwise — the script
+  warns when the prefix matches nothing.
 - Occupancy assumes a roughly constant tracking sample rate, since it scales bin counts
   by the *median* `dt`.
 - Tuning curves are raw firing rates: no smoothing, no minimum-occupancy mask, and no
